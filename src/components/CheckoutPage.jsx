@@ -19,6 +19,7 @@ import {
 import HangifyLogo from './HangifyLogo.jsx';
 import { FREE_SHIPPING_THRESHOLD } from '../data/storeData.js';
 import { api } from '../api.js';
+import { payOnlineWithRazorpay } from '../utils/razorpay.js';
 
 const INDIAN_STATES = [
   'Andhra Pradesh',
@@ -49,25 +50,18 @@ const INDIAN_STATES = [
 
 const PAYMENT_OPTIONS = [
   {
+    id: 'ONLINE',
+    title: 'Pay Online (Razorpay)',
+    subtitle: 'UPI, Cards, Netbanking, Wallets',
+    feeLabel: 'No fee',
+    icon: CreditCard,
+  },
+  {
     id: 'COD',
     title: 'Cash on Delivery (COD)',
     subtitle: 'Pay cash or UPI at your doorstep',
     feeLabel: '+₹49 fee',
     icon: Banknote,
-  },
-  {
-    id: 'UPI',
-    title: 'UPI / QR',
-    subtitle: 'GPay, PhonePe, Paytm',
-    feeLabel: 'No fee',
-    icon: Smartphone,
-  },
-  {
-    id: 'Card',
-    title: 'Credit / Debit Card',
-    subtitle: 'Visa, Mastercard, RuPay',
-    feeLabel: 'No fee',
-    icon: CreditCard,
   },
 ];
 
@@ -90,7 +84,7 @@ export default function CheckoutPage({
     pincode: '',
     notes: '',
   });
-  const [paymentMethod, setPaymentMethod] = useState('COD');
+  const [paymentMethod, setPaymentMethod] = useState('ONLINE');
   const [promoInput, setPromoInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [promoError, setPromoError] = useState('');
@@ -178,31 +172,61 @@ export default function CheckoutPage({
       country: 'India',
     };
 
+    const orderItems = items.map((i) => ({
+      productId: i.id,
+      id: i.id,
+      title: i.title,
+      image: i.image,
+      unitPrice: i.price,
+      qty: i.qty,
+      frameFinish: i.frameFinish || 'Matte Black',
+    }));
+    const customerPayload = {
+      name: form.name.trim(),
+      phone: form.phone.trim(),
+      email: form.email.trim(),
+    };
+
+    if (paymentMethod === 'ONLINE') {
+      await payOnlineWithRazorpay({
+        items: orderItems,
+        customer: customerPayload,
+        shippingAddress,
+        promoCode: appliedCoupon?.code || '',
+        notes: form.notes.trim(),
+        onSuccess: (order) => {
+          setSubmitting(false);
+          setConfirmedAddress({ name: customerPayload.name, phone: customerPayload.phone, ...shippingAddress });
+          setConfirmedOrder(order);
+          onOrderCreated?.(order);
+          onClearCart();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        onError: (msg) => {
+          setSubmitting(false);
+          setSubmitError(msg || 'Payment failed. Please try again or choose COD.');
+        },
+        onDismiss: () => {
+          setSubmitting(false);
+          setSubmitError('Payment cancelled. You can retry or switch to Cash on Delivery.');
+        },
+      });
+      return;
+    }
+
     try {
       const res = await api.createOrder({
-        items: items.map((i) => ({
-          productId: i.id,
-          id: i.id,
-          title: i.title,
-          image: i.image,
-          unitPrice: i.price,
-          qty: i.qty,
-          frameFinish: i.frameFinish || 'Matte Black',
-        })),
-        customer: {
-          name: form.name.trim(),
-          phone: form.phone.trim(),
-          email: form.email.trim(),
-        },
+        items: orderItems,
+        customer: customerPayload,
         shippingAddress,
         notes: form.notes.trim(),
-        paymentMethod,
+        paymentMethod: 'COD',
         promoCode: appliedCoupon?.code || '',
         source: 'Website',
         isGuest: false,
       });
 
-      setConfirmedAddress({ name: form.name.trim(), phone: form.phone.trim(), ...shippingAddress });
+      setConfirmedAddress({ name: customerPayload.name, phone: customerPayload.phone, ...shippingAddress });
       setConfirmedOrder(res.data);
       onOrderCreated?.(res.data);
       onClearCart();
@@ -253,7 +277,7 @@ export default function CheckoutPage({
             <p className="co-confirm-sub">
               {isCod
                 ? `Thank you! Please keep ₹${confirmedOrder.payment.finalAmount} ready on delivery.`
-                : 'Thank you! Your order has been placed and saved.'}
+                : `Payment verified via Razorpay (${confirmedOrder.payment.transactionId}).`}
             </p>
 
             <div className="co-confirm-meta">
@@ -528,6 +552,15 @@ export default function CheckoutPage({
               })}
             </div>
 
+            {paymentMethod === 'ONLINE' && (
+              <div className="co-cod-info">
+                <ShieldCheck size={15} color="#15803d" />
+                <span>
+                  100% secure payment via <strong>Razorpay</strong> — UPI, Cards, Netbanking &amp; Wallets accepted.
+                </span>
+              </div>
+            )}
+
             {paymentMethod === 'COD' && (
               <div className="co-cod-info">
                 <Banknote size={15} />
@@ -550,10 +583,12 @@ export default function CheckoutPage({
             disabled={submitting}
           >
             {submitting
-              ? 'Placing Order...'
+              ? paymentMethod === 'ONLINE'
+                ? 'Opening Razorpay...'
+                : 'Placing Order...'
               : paymentMethod === 'COD'
               ? `PLACE COD ORDER · ₹${grandTotal}`
-              : `PLACE ORDER · ₹${grandTotal}`}
+              : `PAY ONLINE · ₹${grandTotal}`}
           </button>
         </form>
 
@@ -685,10 +720,12 @@ export default function CheckoutPage({
               disabled={submitting}
             >
               {submitting
-                ? 'Placing Order...'
+                ? paymentMethod === 'ONLINE'
+                  ? 'Opening Razorpay...'
+                  : 'Placing Order...'
                 : paymentMethod === 'COD'
                 ? `PLACE COD ORDER · ₹${grandTotal}`
-                : `PLACE ORDER · ₹${grandTotal}`}
+                : `PAY ONLINE · ₹${grandTotal}`}
             </button>
 
             <div className="co-trust-row">

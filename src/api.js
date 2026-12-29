@@ -159,4 +159,11 @@ export const api = {
   uploadStatus: () => request('/uploads/status'),
   uploadImage: (dataUrl, folder = 'products', filename = '') =>
     request('/uploads/image', { method: 'POST', body: JSON.stringify({ dataUrl, folder, filename }) }),
+
+  // Razorpay Standard Online Payments
+  razorpayStatus: () => request('/payments/razorpay/status'),
+  createRazorpayOrder: (body) =>
+    request('/payments/razorpay/create-order', { method: 'POST', body: JSON.stringify(body) }),
+  verifyRazorpayPayment: (body) =>
+    request('/payments/razorpay/verify', { method: 'POST', body: JSON.stringify(body) }),
 };

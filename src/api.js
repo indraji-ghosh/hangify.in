@@ -1,4 +1,7 @@
-const API_BASE = '/api';
+const API_BASE = (
+  import.meta.env.VITE_API_BASE ||
+  (import.meta.env.DEV ? '/api' : 'https://api-hangify-in.vercel.app/api')
+).replace(/\/+$/, '');
 const TOKEN_KEY = 'hangify_admin_token';
 
 export function getAdminToken() {

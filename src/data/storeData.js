@@ -1,0 +1,212 @@
+export const HERO_SLIDES = [
+  {
+    id: 'desk-gaming',
+    image: '/images/banner1.webp',
+    theme: 'light',
+    line1: 'YOUR WALL.',
+    line2: 'YOUR STORY.',
+    subtitle: 'Discover art that makes your space yours.',
+    ctaLabel: 'SHOP COLLECTION',
+    action: 'scroll-catalog',
+    alt: 'Curated collage of A4 framed posters, oak and matte-black frames, and styled rooms',
+  },
+  {
+    id: 'dark-showroom',
+    image: '/images/banner3.webp',
+    theme: 'dark',
+    line1: 'BUILT FOR',
+    line2: 'BOLD SPACES.',
+    subtitle: 'High-contrast A4 framed art crafted for desk setups & rooms.',
+    ctaLabel: 'SHOP BEST SELLERS',
+    action: 'scroll-bestsellers',
+    alt: 'Three matte-black A4 framed art prints on a dark showroom wall with warm spotlight',
+  },
+  {
+    id: 'minimal-art',
+    image: '/images/banner2.webp',
+    theme: 'light',
+    line1: 'FRAME THE',
+    line2: 'AESTHETIC.',
+    subtitle: 'Museum-grade A4 prints ready to hang straight out of the box.',
+    ctaLabel: 'NEW LAUNCHES',
+    action: 'scroll-launches',
+    alt: 'Minimalist A4 framed Great Wave, Crimson Moon, and typography posters above a shelf',
+  },
+];
+
+export const CATEGORIES = [
+  { id: 'cars', name: 'Cars', image: '/images/cat_cars.jpg', alt: 'Matte black sports car poster art' },
+  { id: 'anime', name: 'Anime', image: '/images/cat_anime.jpg', alt: 'Dramatic anime warrior portrait' },
+  { id: 'gaming', name: 'Gaming', image: '/images/cat_gaming.jpg', alt: 'Black wireless gaming controller' },
+  { id: 'sports', name: 'Sports', image: '/images/cat_sports.jpg', alt: 'Black number 10 football jersey' },
+  { id: 'music', name: 'Music', image: '/images/cat_music.jpg', alt: 'Black and gold vinyl record art' },
+  { id: 'motivation', name: 'Motivation', image: '/images/cat_motivation.jpg', alt: 'Good Things Take Time framed poster' },
+];
+
+export const FRAME_FINISHES = [
+  { id: 'matte-black', name: 'Matte Black', borderColor: '#171717', swatch: '#171717' },
+  { id: 'walnut', name: 'Walnut Wood', borderColor: '#5c3d28', swatch: '#5c3d28' },
+  { id: 'oak', name: 'Natural Oak', borderColor: '#b78d5f', swatch: '#b78d5f' },
+  { id: 'white', name: 'Gallery White', borderColor: '#f4f2ee', swatch: '#f4f2ee' },
+];
+
+export const PRODUCT_REVIEWS = [
+  {
+    id: 'rev-1',
+    name: 'Aarav Mehta',
+    city: 'Mumbai',
+    rating: 5,
+    date: '2 weeks ago',
+    title: 'Zero glare and super sharp print!',
+    body: 'Hung them right above my monitor in under 10 minutes. The matte-black A4 frames feel sturdy and the acrylic front arrived without a single scratch.',
+    finish: 'Matte Black',
+  },
+  {
+    id: 'rev-2',
+    name: 'Riya Sharma',
+    city: 'Bengaluru',
+    rating: 5,
+    date: '1 month ago',
+    title: 'Completely transformed my room',
+    body: 'Colors look richer in person than in photos. Packaging had thick corner guards so everything reached in mint condition. Already eyeing another trio!',
+    finish: 'Natural Oak',
+  },
+  {
+    id: 'rev-3',
+    name: 'Kabir Nair',
+    city: 'Pune',
+    rating: 4,
+    date: '1 month ago',
+    title: 'Great value for framed gallery sets',
+    body: 'Compared to getting posters framed locally, this saved me time and money. Alignment hooks on the back made hanging dead-straight super easy.',
+    finish: 'Walnut Wood',
+  },
+];
+
+export const PRODUCT_META = {
+  'porsche-911-setup': { rating: '4.9', reviews: 342, sold: '1.2k+ sold', rank: '#1 BEST SELLER' },
+  'jdm-nights-grid': { rating: '4.8', reviews: 218, sold: '860+ sold', rank: '#2 BEST SELLER' },
+  'minimal-art-trio': { rating: '4.9', reviews: 184, sold: '740+ sold', rank: '#3 BEST SELLER' },
+  'desk-vibes-trio': { rating: '4.8', reviews: 159, sold: '610+ sold', rank: '#4 BEST SELLER' },
+  'vinyl-jazz-trio': { rating: '4.9', reviews: 94, sold: '320+ sold', rank: 'NEW DROP' },
+  'press-start-gaming': { rating: '4.8', reviews: 112, sold: '410+ sold', rank: 'NEW DROP' },
+  'botanical-oak-duo': { rating: '4.9', reviews: 78, sold: '260+ sold', rank: 'NEW DROP' },
+  'stadium-legend-trio': { rating: '4.8', reviews: 86, sold: '295+ sold', rank: 'NEW DROP' },
+};
+
+export const PRODUCTS = [
+  {
+    id: 'porsche-911-setup',
+    title: 'Porsche 911 GT3 RS Wall Setup',
+    category: 'cars',
+    price: 649,
+    mrp: 799,
+    badge: 'Best Seller',
+    image: '/images/prod_porsche_setup.jpg',
+    format: '9 × A4 Framed Wall Kit',
+    isBestSeller: true,
+    isNewLaunch: false,
+    description:
+      'Command your room with our signature Porsche gallery wall. Printed on 300 GSM archival matte stock with shatterproof acrylic glazing and precision matte-black A4 frames.',
+  },
+  {
+    id: 'jdm-nights-grid',
+    title: 'Tokyo JDM Nights 2×2 Wall Grid',
+    category: 'cars',
+    price: 549,
+    mrp: 749,
+    badge: 'Hot',
+    image: '/images/prod_jdm_wall.jpg',
+    format: '4 × A4 Framed Set',
+    isBestSeller: true,
+    isNewLaunch: false,
+    description:
+      'Rain-soaked Tokyo streets, silver coupe profiles, and glowing crimson taillights curated as a balanced 4-frame A4 wall grid.',
+  },
+  {
+    id: 'minimal-art-trio',
+    title: 'Minimalist Art Trio',
+    category: 'anime',
+    price: 499,
+    mrp: 699,
+    badge: 'Best Seller',
+    image: '/images/prod_anime_trio.jpg',
+    format: '3 × A4 Framed Set',
+    isBestSeller: true,
+    isNewLaunch: false,
+    description:
+      'The Great Wave crest, Crimson Eclipse Moon silhouette, and bold "CREATE DAILY" typography curated for a balanced aesthetic wall.',
+  },
+  {
+    id: 'desk-vibes-trio',
+    title: 'Desk Vibes Frame Trio',
+    category: 'motivation',
+    price: 449,
+    mrp: 649,
+    badge: 'Top Rated',
+    image: '/images/prod_quotes_trio.jpg',
+    format: '3 × A4 Matte-Black Frames',
+    isBestSeller: true,
+    isNewLaunch: false,
+    description:
+      'Our iconic hero wall setup featuring "JUST ONE MORE GAME", crimson samurai ink art, and "DREAM BIGGER" — ready to hang above any desk.',
+  },
+  {
+    id: 'vinyl-jazz-trio',
+    title: 'Retro Vinyl & Jazz A4 Trio',
+    category: 'music',
+    price: 499,
+    mrp: 699,
+    badge: 'New',
+    image: '/images/prod_music_trio.jpg',
+    format: '3 × A4 Framed Set',
+    isBestSeller: false,
+    isNewLaunch: true,
+    description:
+      'Warm cream and charcoal turntable illustrations designed for listening corners, bookshelves, and studio desks.',
+  },
+  {
+    id: 'press-start-gaming',
+    title: 'Press Start Gaming Setup Trio',
+    category: 'gaming',
+    price: 499,
+    mrp: 699,
+    badge: 'New',
+    image: '/images/prod_gaming_trio.jpg',
+    format: '3 × A4 Framed Set',
+    isBestSeller: false,
+    isNewLaunch: true,
+    description:
+      'Level up your battle station with neon alley visuals, retro pixel art, and bold "PRESS START" framed typography.',
+  },
+  {
+    id: 'botanical-oak-duo',
+    title: 'Sun Arch Botanical Oak Duo',
+    category: 'motivation',
+    price: 399,
+    mrp: 549,
+    badge: 'New',
+    image: '/images/prod_botanical_oak.jpg',
+    format: '2 × A4 Natural Oak Frames',
+    isBestSeller: false,
+    isNewLaunch: true,
+    description:
+      'Calm terracotta sun arches and crisp sage foliage paired with warm natural oak A4 frames for bright minimalist rooms.',
+  },
+  {
+    id: 'stadium-legend-trio',
+    title: 'Matchday Legend No.10 Set',
+    category: 'sports',
+    price: 529,
+    mrp: 729,
+    badge: 'New',
+    image: '/images/prod_sports_setup.jpg',
+    format: '3 × A4 Framed Set',
+    isBestSeller: false,
+    isNewLaunch: true,
+    description:
+      'Dramatic stadium floodlights, sleek black & gold jersey tribute, and monochrome checkered flag prints ready to frame your passion.',
+  },
+];
+
+export const FREE_SHIPPING_THRESHOLD = 799;

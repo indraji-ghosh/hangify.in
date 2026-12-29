@@ -1,0 +1,144 @@
+const API_BASE = '/api';
+const TOKEN_KEY = 'hangify_admin_token';
+
+export function getAdminToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAdminToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+async function request(path, options = {}) {
+  const token = getAdminToken();
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
+    ...options,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(json.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    if (res.status === 401 && path !== '/auth/login') {
+      setAdminToken('');
+    }
+    throw err;
+  }
+  return json;
+}
+
+export const api = {
+  health: () => request('/health'),
+
+  // Auth
+  login: async (email, password) => {
+    const res = await request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    if (res.token) setAdminToken(res.token);
+    return res;
+  },
+  logout: async () => {
+    try {
+      await request('/auth/logout', { method: 'POST' });
+    } finally {
+      setAdminToken('');
+    }
+  },
+  me: () => request('/auth/me'),
+  changePassword: async (currentPassword, newPassword) => {
+    const res = await request('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    if (res.token) setAdminToken(res.token);
+    return res;
+  },
+
+  // Products
+  listProducts: (params = '') => request(`/products${params}`),
+  createProduct: (body) => request('/products', { method: 'POST', body: JSON.stringify(body) }),
+  updateProduct: (id, patch) => request(`/products/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteProduct: (id) => request(`/products/${id}`, { method: 'DELETE' }),
+  bulkUpdateProducts: (ids, patch) =>
+    request('/products/bulk', { method: 'POST', body: JSON.stringify({ ids, patch }) }),
+
+  // Categories
+  listCategories: () => request('/categories'),
+  createCategory: (body) => request('/categories', { method: 'POST', body: JSON.stringify(body) }),
+  updateCategory: (id, patch) => request(`/categories/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteCategory: (id) => request(`/categories/${id}`, { method: 'DELETE' }),
+
+  // Orders
+  listOrders: (params = '') => request(`/orders${params}`),
+  getOrder: (id) => request(`/orders/${id}`),
+  createOrder: (body) => request('/orders', { method: 'POST', body: JSON.stringify(body) }),
+  updateOrder: (id, patch) => request(`/orders/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  bulkOrders: (payload) => request('/orders/bulk', { method: 'POST', body: JSON.stringify(payload) }),
+  createShipment: (id, body) =>
+    request(`/orders/${id}/shipment`, { method: 'POST', body: JSON.stringify(body) }),
+  refundOrder: (id) => request(`/orders/${id}/refund`, { method: 'POST' }),
+
+  // Customers
+  listCustomers: () => request('/customers'),
+  updateCustomer: (id, patch) => request(`/customers/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  // Coupons
+  listCoupons: () => request('/coupons'),
+  createCoupon: (body) => request('/coupons', { method: 'POST', body: JSON.stringify(body) }),
+  updateCoupon: (id, patch) => request(`/coupons/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteCoupon: (id) => request(`/coupons/${id}`, { method: 'DELETE' }),
+  validateCoupon: (code, subtotal) =>
+    request('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, subtotal }) }),
+
+  // Reviews
+  listReviews: (productId = '') => request(`/reviews${productId ? `?productId=${encodeURIComponent(productId)}` : ''}`),
+  createReview: (body) => request('/reviews', { method: 'POST', body: JSON.stringify(body) }),
+  updateReview: (id, patch) => request(`/reviews/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteReview: (id) => request(`/reviews/${id}`, { method: 'DELETE' }),
+
+  // Shipping
+  listPickups: () => request('/shipping/pickups'),
+  addPickup: (body) => request('/shipping/pickups', { method: 'POST', body: JSON.stringify(body) }),
+  getShippingSummary: () => request('/shipping/summary'),
+
+  // Settings & Audit
+  getSettings: () => request('/settings'),
+  updateSettings: (patch) => request('/settings', { method: 'PATCH', body: JSON.stringify(patch) }),
+  listAuditLogs: () => request('/audit-logs'),
+
+  // AI Product Pipeline & Draft Approvals
+  listPipelineJobs: () => request('/pipeline/jobs'),
+  listDrafts: () => request('/pipeline/drafts'),
+  listInboxPosters: () => request('/pipeline/inbox'),
+  uploadInboxPoster: (filename, base64Data) =>
+    request('/pipeline/inbox', { method: 'POST', body: JSON.stringify({ filename, base64Data }) }),
+  publishProduct: (id) => request(`/products/${id}/publish`, { method: 'POST' }),
+  publishDrafts: (ids) => request('/pipeline/publish-drafts', { method: 'POST', body: JSON.stringify({ ids }) }),
+
+  // Cloudinary Image Uploads
+  uploadStatus: () => request('/uploads/status'),
+  uploadImage: (dataUrl, folder = 'products', filename = '') =>
+    request('/uploads/image', { method: 'POST', body: JSON.stringify({ dataUrl, folder, filename }) }),
+
+  // Razorpay Magic Checkout
+  magicStatus: () => request('/magic-checkout/status'),
+  magicCreateOrder: (body) =>
+    request('/magic-checkout/create-order', { method: 'POST', body: JSON.stringify(body) }),
+  magicVerify: (body) =>
+    request('/magic-checkout/verify', { method: 'POST', body: JSON.stringify(body) }),
+};

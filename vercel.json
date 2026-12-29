@@ -3,6 +3,10 @@
     {
       "source": "/api/:path*",
       "destination": "https://api-hangify-in.vercel.app/api/:path*"
+    },
+    {
+      "source": "/generated-assets/:path*",
+      "destination": "https://api-hangify-in.vercel.app/generated-assets/:path*"
     }
   ]
 }

@@ -2,6 +2,28 @@ const API_BASE = (
   import.meta.env.VITE_API_BASE ||
   (import.meta.env.DEV ? '/api' : 'https://api-hangify-in.vercel.app/api')
 ).replace(/\/+$/, '');
+const ASSET_ORIGIN = API_BASE.startsWith('http')
+  ? API_BASE.replace(/\/api$/, '')
+  : '';
+
+// Rewrite relative /generated-assets/* URLs to live backend origin in production
+function resolveAssetUrls(value) {
+  if (!ASSET_ORIGIN) return value;
+  if (typeof value === 'string') {
+    return value.startsWith('/generated-assets/') ? `${ASSET_ORIGIN}${value}` : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(resolveAssetUrls);
+  }
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = resolveAssetUrls(v);
+    }
+    return out;
+  }
+  return value;
+}
 const TOKEN_KEY = 'hangify_admin_token';
 
 export function getAdminToken() {
@@ -40,7 +62,7 @@ async function request(path, options = {}) {
     }
     throw err;
   }
-  return json;
+  return resolveAssetUrls(json);
 }
 
 export const api = {

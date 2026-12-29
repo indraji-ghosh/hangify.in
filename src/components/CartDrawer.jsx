@@ -1,4 +1,4 @@
-import { Minus, Plus, Trash2, Truck, X, Zap } from 'lucide-react';
+import { Minus, Plus, Trash2, Truck, X } from 'lucide-react';
 import { FREE_SHIPPING_THRESHOLD } from '../data/storeData.js';
 
 export default function CartDrawer({
@@ -103,11 +103,11 @@ export default function CartDrawer({
         {items.length > 0 && (
           <div className="drawer-footer">
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4 }}>
-              <span style={{ color: '#5a554c', fontWeight: 600 }}>Est. Delivery</span>
+              <span style={{ color: '#5a554c', fontWeight: 600 }}>Delivery</span>
               <strong>{shipping === 0 ? 'FREE' : `₹${shipping}`}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 800, margin: '6px 0 12px' }}>
-              <span>Est. Total</span>
+              <span>Total</span>
               <span>₹{grandTotal}</span>
             </div>
 
@@ -116,12 +116,8 @@ export default function CartDrawer({
               className="btn-comic btn-comic-rect"
               onClick={onProceedToCheckout}
             >
-              <Zap size={14} fill="#111111" />
-              Magic Checkout · ₹{grandTotal}
+              Proceed to Checkout · ₹{grandTotal}
             </button>
-            <p style={{ margin: '8px 0 0', fontSize: 11, textAlign: 'center', color: '#5a554c', fontWeight: 600 }}>
-              Coupons &amp; COD (+₹49) handled inside Razorpay Magic Checkout
-            </p>
           </div>
         )}
       </div>

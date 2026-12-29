@@ -159,11 +159,4 @@ export const api = {
   uploadStatus: () => request('/uploads/status'),
   uploadImage: (dataUrl, folder = 'products', filename = '') =>
     request('/uploads/image', { method: 'POST', body: JSON.stringify({ dataUrl, folder, filename }) }),
-
-  // Razorpay Magic Checkout
-  magicStatus: () => request('/magic-checkout/status'),
-  magicCreateOrder: (body) =>
-    request('/magic-checkout/create-order', { method: 'POST', body: JSON.stringify(body) }),
-  magicVerify: (body) =>
-    request('/magic-checkout/verify', { method: 'POST', body: JSON.stringify(body) }),
 };

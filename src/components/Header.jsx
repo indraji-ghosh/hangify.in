@@ -1,4 +1,4 @@
-import { LayoutDashboard, Menu, Search, ShoppingBag, Sparkles, Truck } from 'lucide-react';
+import { Menu, Search, ShoppingBag, Truck } from 'lucide-react';
 import HangifyLogo from './HangifyLogo.jsx';
 
 export default function Header({
@@ -6,7 +6,6 @@ export default function Header({
   onOpenMenu,
   onOpenSearch,
   onOpenCart,
-  onOpenDashboard,
   onJumpToSection,
   onSelectCategory,
   onGoHome,
@@ -61,16 +60,6 @@ export default function Header({
           </button>
 
           <div className="header-right">
-            <button
-              type="button"
-              className="icon-btn dash-header-btn"
-              onClick={onOpenDashboard}
-              aria-label="Open store dashboard"
-              title="Store Dashboard"
-            >
-              <LayoutDashboard size={20} strokeWidth={2.2} />
-            </button>
-
             <button
               type="button"
               className="icon-btn"

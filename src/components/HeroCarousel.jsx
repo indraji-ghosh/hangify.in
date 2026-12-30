@@ -3,21 +3,26 @@ import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { HERO_SLIDES } from '../data/storeData.js';
 import { HeroBurst } from './ComicMarks.jsx';
 
-export default function HeroCarousel({ onAction }) {
+export default function HeroCarousel({ slides, onAction }) {
+  const activeSlides = Array.isArray(slides) && slides.length > 0 ? slides : HERO_SLIDES;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef(0);
 
   useEffect(() => {
-    if (paused) return undefined;
+    if (index >= activeSlides.length) setIndex(0);
+  }, [activeSlides.length, index]);
+
+  useEffect(() => {
+    if (paused || activeSlides.length <= 1) return undefined;
     const timer = setInterval(() => {
-      setIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+      setIndex((prev) => (prev + 1) % activeSlides.length);
     }, 5200);
     return () => clearInterval(timer);
-  }, [paused]);
+  }, [paused, activeSlides.length]);
 
   const goTo = (next) => {
-    const total = HERO_SLIDES.length;
+    const total = activeSlides.length;
     setIndex((next + total) % total);
   };
 
@@ -45,17 +50,17 @@ export default function HeroCarousel({ onAction }) {
         className="hero-track"
         style={{ transform: `translateX(-${index * 100}%)` }}
       >
-        {HERO_SLIDES.map((slide, i) => {
+        {activeSlides.map((slide, i) => {
           const isDark = slide.theme === 'dark';
           return (
             <div
               className={`hero-slide ${isDark ? 'hero-slide-dark' : ''}`}
-              key={slide.id}
+              key={slide.id || i}
               aria-hidden={i !== index}
             >
               <img
                 src={slide.image}
-                alt={slide.alt}
+                alt={slide.alt || `${slide.line1 || ''} ${slide.line2 || ''}`.trim() || 'Hangify banner'}
                 className="hero-bg-img"
                 loading={i === 0 ? 'eager' : 'lazy'}
               />
@@ -71,9 +76,9 @@ export default function HeroCarousel({ onAction }) {
                   <button
                     type="button"
                     className="btn-comic hero-cta"
-                    onClick={() => onAction(slide.action)}
+                    onClick={() => onAction(slide.action || 'scroll-catalog')}
                   >
-                    {slide.ctaLabel}
+                    {slide.ctaLabel || 'SHOP COLLECTION'}
                     <ArrowRight size={15} strokeWidth={2.6} />
                   </button>
                 </div>
@@ -83,36 +88,40 @@ export default function HeroCarousel({ onAction }) {
         })}
       </div>
 
-      <button
-        type="button"
-        className="hero-arrow prev"
-        onClick={() => goTo(index - 1)}
-        aria-label="Previous banner"
-      >
-        <ChevronLeft size={20} strokeWidth={2.5} />
-      </button>
-      <button
-        type="button"
-        className="hero-arrow next"
-        onClick={() => goTo(index + 1)}
-        aria-label="Next banner"
-      >
-        <ChevronRight size={20} strokeWidth={2.5} />
-      </button>
-
-      <div className="hero-dots" role="tablist" aria-label="Banner slides">
-        {HERO_SLIDES.map((slide, i) => (
+      {activeSlides.length > 1 && (
+        <>
           <button
-            key={slide.id}
             type="button"
-            role="tab"
-            aria-selected={i === index}
-            aria-label={`Slide ${i + 1}: ${slide.line1} ${slide.line2}`}
-            className={`hero-dot ${i === index ? 'active' : ''}`}
-            onClick={() => goTo(i)}
-          />
-        ))}
-      </div>
+            className="hero-arrow prev"
+            onClick={() => goTo(index - 1)}
+            aria-label="Previous banner"
+          >
+            <ChevronLeft size={20} strokeWidth={2.5} />
+          </button>
+          <button
+            type="button"
+            className="hero-arrow next"
+            onClick={() => goTo(index + 1)}
+            aria-label="Next banner"
+          >
+            <ChevronRight size={20} strokeWidth={2.5} />
+          </button>
+
+          <div className="hero-dots" role="tablist" aria-label="Banner slides">
+            {activeSlides.map((slide, i) => (
+              <button
+                key={slide.id || i}
+                type="button"
+                role="tab"
+                aria-selected={i === index}
+                aria-label={`Slide ${i + 1}: ${slide.line1 || ''} ${slide.line2 || ''}`}
+                className={`hero-dot ${i === index ? 'active' : ''}`}
+                onClick={() => goTo(i)}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </section>
   );
 }

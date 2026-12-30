@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, RotateCcw, ShieldCheck, Trash2, UploadCloud } from 'lucide-react';
+import { api } from '../../api.js';
+import { HERO_SLIDES } from '../../data/storeData.js';
 
 const SETTING_TABS = [
   { id: 'general', label: 'General' },
+  { id: 'banners', label: 'Banners' },
   { id: 'store', label: 'Storefront' },
   { id: 'payments', label: 'Payments' },
   { id: 'shipping', label: 'Shipping' },
@@ -10,6 +13,30 @@ const SETTING_TABS = [
   { id: 'notifications', label: 'Notifications' },
   { id: 'admin', label: 'Admin & Security' },
 ];
+
+async function compressBannerFile(file) {
+  const rawUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1800 / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => resolve(rawUrl);
+    img.src = rawUrl;
+  });
+}
 
 export default function SettingsPage({ settings, auditLogs, onSaveSettings, onChangePassword, onNotify }) {
   const [subTab, setSubTab] = useState('general');
@@ -19,6 +46,76 @@ export default function SettingsPage({ settings, auditLogs, onSaveSettings, onCh
   }, [settings]);
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [pwMsg, setPwMsg] = useState({ ok: false, text: '' });
+  const [uploadingBannerIdx, setUploadingBannerIdx] = useState(-1);
+  const [bannerError, setBannerError] = useState('');
+
+  const bannerList =
+    Array.isArray(draft.store?.heroBanners) && draft.store.heroBanners.length > 0
+      ? draft.store.heroBanners
+      : HERO_SLIDES;
+
+  const setBannerList = (nextList) => {
+    setDraft((prev) => ({
+      ...prev,
+      store: { ...prev.store, heroBanners: nextList },
+    }));
+  };
+
+  const updateBanner = (idx, key, val) => {
+    setBannerList(bannerList.map((b, i) => (i === idx ? { ...b, [key]: val } : b)));
+  };
+
+  const moveBanner = (idx, dir) => {
+    const target = idx + dir;
+    if (target < 0 || target >= bannerList.length) return;
+    const copy = [...bannerList];
+    const [item] = copy.splice(idx, 1);
+    copy.splice(target, 0, item);
+    setBannerList(copy);
+  };
+
+  const removeBanner = (idx) => {
+    if (bannerList.length <= 1) return;
+    setBannerList(bannerList.filter((_, i) => i !== idx));
+  };
+
+  const addBanner = () => {
+    setBannerList([
+      ...bannerList,
+      {
+        id: `banner-${Date.now()}`,
+        image: '',
+        theme: 'light',
+        line1: 'NEW',
+        line2: 'DROP.',
+        subtitle: 'Fresh A4 framed art ready to hang.',
+        ctaLabel: 'SHOP COLLECTION',
+        action: 'scroll-catalog',
+        alt: 'Hangify hero banner',
+      },
+    ]);
+  };
+
+  const handleUploadBannerImage = async (idx, file) => {
+    if (!file) return;
+    setBannerError('');
+    setUploadingBannerIdx(idx);
+    try {
+      const dataUrl = await compressBannerFile(file);
+      const res = await api.uploadImage(dataUrl, 'banners', file.name);
+      if (!res?.data?.url) throw new Error('No URL returned');
+      updateBanner(idx, 'image', res.data.url);
+      onNotify(
+        res.data.provider === 'cloudinary'
+          ? 'Banner uploaded to Cloudinary! Click Save Settings to apply.'
+          : 'Banner uploaded! Click Save Settings to apply.'
+      );
+    } catch (err) {
+      setBannerError(err.message || 'Banner upload failed');
+    } finally {
+      setUploadingBannerIdx(-1);
+    }
+  };
 
   const update = (section, key, val) => {
     setDraft((prev) => ({
@@ -61,6 +158,121 @@ export default function SettingsPage({ settings, auditLogs, onSaveSettings, onCh
               <label>Timezone<input value={draft.general.timezone} onChange={(e) => update('general', 'timezone', e.target.value)} /></label>
             </div>
             <label>Store Address<input value={draft.general.address} onChange={(e) => update('general', 'address', e.target.value)} /></label>
+          </>
+        )}
+
+        {subTab === 'banners' && (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 16 }}>Homepage Hero Banners ({bannerList.length})</h2>
+                <p style={{ margin: '3px 0 0', fontSize: 12, color: '#5a554c' }}>
+                  Upload banner photos, edit headlines &amp; CTA buttons, reorder slides, then click <strong>Save Settings</strong>.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn-ghost-dark"
+                  onClick={() => setBannerList(HERO_SLIDES)}
+                >
+                  <RotateCcw size={13} /> Reset Defaults
+                </button>
+                <button
+                  type="button"
+                  className="btn-comic"
+                  style={{ padding: '7px 13px', fontSize: 11.5 }}
+                  onClick={addBanner}
+                >
+                  <Plus size={14} /> Add Slide
+                </button>
+              </div>
+            </div>
+
+            {bannerError && (
+              <div style={{ background: '#fef2f2', border: '1.5px solid #dc2626', color: '#991b1b', borderRadius: 10, padding: '8px 12px', fontSize: 12, fontWeight: 700 }}>
+                {bannerError}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {bannerList.map((slide, idx) => (
+                <div
+                  key={slide.id || idx}
+                  style={{
+                    background: '#fbf7ef',
+                    border: '1.5px solid #161616',
+                    borderRadius: 14,
+                    padding: 14,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <strong style={{ fontSize: 13 }}>Slide #{idx + 1}</strong>
+                    <div style={{ display: 'flex', gap: 5 }}>
+                      <button type="button" className="icon-btn" style={{ width: 28, height: 28 }} disabled={idx === 0} onClick={() => moveBanner(idx, -1)} aria-label="Move slide up"><ArrowUp size={13} /></button>
+                      <button type="button" className="icon-btn" style={{ width: 28, height: 28 }} disabled={idx === bannerList.length - 1} onClick={() => moveBanner(idx, 1)} aria-label="Move slide down"><ArrowDown size={13} /></button>
+                      <button type="button" className="icon-btn" style={{ width: 28, height: 28, color: '#b91c1c' }} disabled={bannerList.length <= 1} onClick={() => removeBanner(idx)} aria-label="Delete slide"><Trash2 size={13} /></button>
+                    </div>
+                  </div>
+
+                  {slide.image && (
+                    <div style={{ width: '100%', maxHeight: 190, aspectRatio: '16 / 6', borderRadius: 10, overflow: 'hidden', border: '1.5px solid #d5ccb9', background: '#161616' }}>
+                      <img src={slide.image} alt={slide.alt || `Slide ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <label className="btn-ghost-dark" style={{ cursor: 'pointer', fontSize: 11.5 }}>
+                      <UploadCloud size={14} />
+                      {uploadingBannerIdx === idx ? 'Uploading...' : 'Upload Banner Image'}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        hidden
+                        disabled={uploadingBannerIdx !== -1}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (f) handleUploadBannerImage(idx, f);
+                        }}
+                      />
+                    </label>
+                    <input
+                      style={{ flex: 1, minWidth: 200 }}
+                      placeholder="Or paste banner image URL"
+                      value={slide.image || ''}
+                      onChange={(e) => updateBanner(idx, 'image', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="dash-form-2">
+                    <label>Headline Line 1<input value={slide.line1 || ''} onChange={(e) => updateBanner(idx, 'line1', e.target.value)} /></label>
+                    <label>Headline Line 2 (Yellow)<input value={slide.line2 || ''} onChange={(e) => updateBanner(idx, 'line2', e.target.value)} /></label>
+                    <label>Button Text<input value={slide.ctaLabel || ''} onChange={(e) => updateBanner(idx, 'ctaLabel', e.target.value)} /></label>
+                    <label>
+                      Button Action
+                      <select value={slide.action || 'scroll-catalog'} onChange={(e) => updateBanner(idx, 'action', e.target.value)}>
+                        <option value="scroll-catalog">Scroll to Full Collection</option>
+                        <option value="scroll-bestsellers">Scroll to Best Sellers</option>
+                        <option value="scroll-launches">Scroll to New Launches</option>
+                      </select>
+                    </label>
+                    <label>
+                      Text Theme
+                      <select value={slide.theme || 'light'} onChange={(e) => updateBanner(idx, 'theme', e.target.value)}>
+                        <option value="light">Light Overlay</option>
+                        <option value="dark">Dark Overlay</option>
+                      </select>
+                    </label>
+                    <label>Alt Text<input value={slide.alt || ''} onChange={(e) => updateBanner(idx, 'alt', e.target.value)} /></label>
+                  </div>
+                  <label>Subtitle<input value={slide.subtitle || ''} onChange={(e) => updateBanner(idx, 'subtitle', e.target.value)} /></label>
+                </div>
+              ))}
+            </div>
           </>
         )}
 

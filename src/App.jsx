@@ -44,6 +44,7 @@ export default function App() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [storeConfig, setStoreConfig] = useState(null);
   const [apiLoading, setApiLoading] = useState(true);
   const [apiError, setApiError] = useState('');
   const [isAdminOpen, setIsAdminOpen] = useState(
@@ -95,12 +96,14 @@ export default function App() {
     setApiLoading(true);
     setApiError('');
     try {
-      const [prodRes, catRes] = await Promise.all([
+      const [prodRes, catRes, cfgRes] = await Promise.all([
         api.listProducts(),
         api.listCategories(),
+        api.getStoreConfig().catch(() => null),
       ]);
       setProducts(prodRes.data || []);
       setCategories(catRes.data || []);
+      if (cfgRes?.data) setStoreConfig(cfgRes.data);
     } catch (err) {
       setApiError(err.message || 'Could not reach Hangify API server on port 3001.');
     } finally {
@@ -205,6 +208,7 @@ export default function App() {
     if (/^#\/admin(\/.*)?$/i.test(window.location.hash)) {
       window.history.pushState(null, '', window.location.pathname + window.location.search);
     }
+    api.getStoreConfig().then((r) => r?.data && setStoreConfig(r.data)).catch(() => {});
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -451,7 +455,6 @@ export default function App() {
           setCartOpen(true);
           analytics.cartView();
         }}
-        onOpenDashboard={openDashboard}
         onJumpToSection={jumpToSection}
         onSelectCategory={handleSelectCategory}
         onGoHome={() => {
@@ -485,7 +488,10 @@ export default function App() {
         ) : (
           <>
         {/* HERO BANNER CAROUSEL */}
-        <HeroCarousel onAction={handleHeroAction} />
+        <HeroCarousel
+          slides={storeConfig?.heroBanners?.length ? storeConfig.heroBanners : undefined}
+          onAction={handleHeroAction}
+        />
 
         {/* SHOP BY CATEGORY */}
         <section className="section-block" aria-labelledby="cat-heading">
@@ -907,11 +913,6 @@ export default function App() {
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={openDashboard}>
-                    Admin Dashboard
-                  </button>
-                </li>
-                <li>
                   <a href="#collection">Free Delivery Above ₹799</a>
                 </li>
               </ul>
@@ -953,7 +954,6 @@ export default function App() {
           onClose={() => setMenuOpen(false)}
           onSelectCategory={handleSelectCategory}
           onJumpToSection={jumpToSection}
-          onOpenDashboard={openDashboard}
           onOpenCart={() => {
           setCartOpen(true);
           analytics.cartView();

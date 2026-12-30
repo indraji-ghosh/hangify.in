@@ -147,7 +147,6 @@ export function MenuDrawer({
   onClose,
   onSelectCategory,
   onJumpToSection,
-  onOpenDashboard,
   onOpenCart,
   onShowWishlist,
 }) {
@@ -195,18 +194,6 @@ export function MenuDrawer({
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 <Heart size={16} /> Saved Wishlist ({wishlistCount})
               </span>
-              <ArrowRight size={16} />
-            </button>
-
-            <button
-              type="button"
-              className="menu-link"
-              onClick={() => {
-                onClose();
-                onOpenDashboard();
-              }}
-            >
-              Admin Dashboard
               <ArrowRight size={16} />
             </button>
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 
 const SETTING_TABS = [
@@ -14,6 +14,9 @@ const SETTING_TABS = [
 export default function SettingsPage({ settings, auditLogs, onSaveSettings, onChangePassword, onNotify }) {
   const [subTab, setSubTab] = useState('general');
   const [draft, setDraft] = useState(settings);
+  useEffect(() => {
+    setDraft(settings);
+  }, [settings]);
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [pwMsg, setPwMsg] = useState({ ok: false, text: '' });
 

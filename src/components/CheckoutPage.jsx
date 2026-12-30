@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Banknote,
@@ -48,23 +48,6 @@ const INDIAN_STATES = [
   'West Bengal',
 ];
 
-const PAYMENT_OPTIONS = [
-  {
-    id: 'ONLINE',
-    title: 'Pay Online (Razorpay)',
-    subtitle: 'UPI, Cards, Netbanking, Wallets',
-    feeLabel: 'No fee',
-    icon: CreditCard,
-  },
-  {
-    id: 'COD',
-    title: 'Cash on Delivery (COD)',
-    subtitle: 'Pay cash or UPI at your doorstep',
-    feeLabel: '+₹49 fee',
-    icon: Banknote,
-  },
-];
-
 export default function CheckoutPage({
   items,
   onBack,
@@ -96,13 +79,66 @@ export default function CheckoutPage({
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [confirmedAddress, setConfirmedAddress] = useState(null);
 
+  const [storeConfig, setStoreConfig] = useState({
+    freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
+    standardCharge: 79,
+    codCharge: 49,
+    codEnabled: true,
+    razorpayEnabled: true,
+  });
+
+  useEffect(() => {
+    api
+      .getStoreConfig()
+      .then((res) => {
+        if (res?.data) {
+          setStoreConfig(res.data);
+          if (res.data.razorpayEnabled === false && res.data.codEnabled !== false) {
+            setPaymentMethod('COD');
+          } else if (res.data.codEnabled === false) {
+            setPaymentMethod('ONLINE');
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const paymentOptions = [
+    ...(storeConfig.razorpayEnabled !== false
+      ? [
+          {
+            id: 'ONLINE',
+            title: 'Pay Online (Razorpay)',
+            subtitle: 'UPI, Cards, Netbanking, Wallets',
+            feeLabel: 'No fee',
+            icon: CreditCard,
+          },
+        ]
+      : []),
+    ...(storeConfig.codEnabled !== false
+      ? [
+          {
+            id: 'COD',
+            title: 'Cash on Delivery (COD)',
+            subtitle: 'Pay cash or UPI at your doorstep',
+            feeLabel: storeConfig.codCharge > 0 ? `+₹${storeConfig.codCharge} fee` : 'No fee',
+            icon: Banknote,
+          },
+        ]
+      : []),
+  ];
+
+  const freeThreshold = Number(storeConfig.freeShippingThreshold ?? FREE_SHIPPING_THRESHOLD);
+  const stdCharge = Number(storeConfig.standardCharge ?? 79);
+  const liveCodFee = Number(storeConfig.codCharge ?? 49);
+
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
   const discount = appliedCoupon?.discount || 0;
-  const freeByTotal = subtotal === 0 || subtotal > FREE_SHIPPING_THRESHOLD;
-  const shipping = freeByTotal || appliedCoupon?.freeShipping ? 0 : 79;
-  const codCharge = paymentMethod === 'COD' && items.length > 0 ? 49 : 0;
+  const freeByTotal = subtotal === 0 || subtotal > freeThreshold;
+  const shipping = freeByTotal || appliedCoupon?.freeShipping ? 0 : stdCharge;
+  const codCharge = paymentMethod === 'COD' && items.length > 0 ? liveCodFee : 0;
   const grandTotal = Math.max(0, subtotal - discount + shipping + codCharge);
-  const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD + 1 - subtotal);
+  const remainingForFree = Math.max(0, freeThreshold + 1 - subtotal);
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -524,7 +560,7 @@ export default function CheckoutPage({
             </h2>
 
             <div className="co-pay-list" role="radiogroup" aria-label="Payment method">
-              {PAYMENT_OPTIONS.map((opt) => {
+              {paymentOptions.map((opt) => {
                 const Icon = opt.icon;
                 const active = paymentMethod === opt.id;
                 return (
@@ -644,7 +680,7 @@ export default function CheckoutPage({
               <span>
                 {shipping === 0
                   ? 'FREE Delivery unlocked!'
-                  : `Add ₹${remainingForFree} more for FREE Delivery above ₹${FREE_SHIPPING_THRESHOLD}`}
+                  : `Add ₹${remainingForFree} more for FREE Delivery above ₹${freeThreshold}`}
               </span>
             </div>
 

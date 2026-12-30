@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Minus, Plus, Trash2, Truck, X } from 'lucide-react';
 import { FREE_SHIPPING_THRESHOLD } from '../data/storeData.js';
+import { api } from '../api.js';
 
 export default function CartDrawer({
   items,
@@ -8,11 +10,30 @@ export default function CartDrawer({
   onRemove,
   onProceedToCheckout,
 }) {
+  const [shipCfg, setShipCfg] = useState({
+    freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
+    standardCharge: 79,
+  });
+
+  useEffect(() => {
+    api
+      .getStoreConfig()
+      .then((res) => {
+        if (res?.data) {
+          setShipCfg({
+            freeShippingThreshold: Number(res.data.freeShippingThreshold ?? FREE_SHIPPING_THRESHOLD),
+            standardCharge: Number(res.data.standardCharge ?? 79),
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shipping = subtotal === 0 || subtotal > FREE_SHIPPING_THRESHOLD ? 0 : 79;
+  const shipping = subtotal === 0 || subtotal > shipCfg.freeShippingThreshold ? 0 : shipCfg.standardCharge;
   const grandTotal = subtotal + shipping;
-  const shippingRemaining = Math.max(0, FREE_SHIPPING_THRESHOLD + 1 - subtotal);
-  const shippingProgress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
+  const shippingRemaining = Math.max(0, shipCfg.freeShippingThreshold + 1 - subtotal);
+  const shippingProgress = Math.min(100, (subtotal / Math.max(1, shipCfg.freeShippingThreshold)) * 100);
 
   return (
     <div
@@ -38,7 +59,7 @@ export default function CartDrawer({
               <Truck size={14} />
               {shippingRemaining === 0
                 ? "Unlocked! You've scored FREE Delivery on this order."
-                : `Add ₹${shippingRemaining} more to unlock FREE Delivery above ₹${FREE_SHIPPING_THRESHOLD}!`}
+                : `Add ₹${shippingRemaining} more to unlock FREE Delivery above ₹${shipCfg.freeShippingThreshold}!`}
             </p>
             <div className="progress-track">
               <div className="progress-fill" style={{ width: `${shippingProgress}%` }} />

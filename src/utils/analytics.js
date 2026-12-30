@@ -239,12 +239,36 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', () => flushEvents());
 }
 
+// Safe Meta Pixel helper (respects consent, skips admin/internal traffic)
+let initialPixelPageViewSent = true;
+function fbqTrack(eventName, params, eventId) {
+  if (typeof window === 'undefined' || typeof window.fbq !== 'function') return;
+  if (getAnalyticsConsent() === 'denied' || isInternalTraffic()) return;
+  try {
+    if (params && eventId) {
+      window.fbq('track', eventName, params, { eventID: eventId });
+    } else if (params) {
+      window.fbq('track', eventName, params);
+    } else {
+      window.fbq('track', eventName);
+    }
+  } catch {
+    /* ignore blocked pixel errors (adblockers etc.) */
+  }
+}
+
 // Typed convenience helpers
 export const analytics = {
-  pageView: (path) =>
-    track('page_view', path ? { path } : {}, { dedupeKey: `pv:${path || window.location.hash}`, dedupeMs: 1200 }),
-  productView: (product) =>
-    product?.id &&
+  pageView: (path) => {
+    track('page_view', path ? { path } : {}, { dedupeKey: `pv:${path || window.location.hash}`, dedupeMs: 1200 });
+    if (initialPixelPageViewSent) {
+      initialPixelPageViewSent = false;
+      return;
+    }
+    fbqTrack('PageView');
+  },
+  productView: (product) => {
+    if (!product?.id) return;
     track(
       'product_view',
       {
@@ -254,15 +278,25 @@ export const analytics = {
         price: product.price,
       },
       { dedupeKey: `prod:${product.id}`, dedupeMs: 2500 }
-    ),
+    );
+    fbqTrack('ViewContent', {
+      content_ids: [String(product.id)],
+      content_name: product.title,
+      content_category: product.category,
+      content_type: 'product',
+      value: Number(product.price || 0),
+      currency: 'INR',
+    });
+  },
   search: (query) => {
     const clean = String(query || '').trim();
     if (clean.length >= 2) {
       track('search', { query: clean }, { dedupeKey: `srch:${clean.toLowerCase()}`, dedupeMs: 4000 });
+      fbqTrack('Search', { search_string: clean });
     }
   },
-  addToCart: (product, qty = 1) =>
-    product?.id &&
+  addToCart: (product, qty = 1) => {
+    if (!product?.id) return;
     track(
       'add_to_cart',
       {
@@ -273,7 +307,16 @@ export const analytics = {
         qty,
       },
       { dedupeKey: `atc:${product.id}`, dedupeMs: 400 }
-    ),
+    );
+    fbqTrack('AddToCart', {
+      content_ids: [String(product.id)],
+      content_name: product.title,
+      content_category: product.category,
+      content_type: 'product',
+      value: Number(product.price || 0) * Number(qty || 1),
+      currency: 'INR',
+    });
+  },
   removeFromCart: (product, qty = 1) =>
     product?.id &&
     track('remove_from_cart', {
@@ -283,23 +326,40 @@ export const analytics = {
       qty,
     }),
   cartView: () => track('cart_view', {}, { dedupeKey: 'cart_view', dedupeMs: 3000 }),
-  checkoutStarted: (revenue) =>
-    track('checkout_started', { revenue }, { dedupeKey: 'checkout_started', dedupeMs: 3000 }),
+  checkoutStarted: (revenue) => {
+    track('checkout_started', { revenue }, { dedupeKey: 'checkout_started', dedupeMs: 3000 });
+    fbqTrack('InitiateCheckout', {
+      value: Number(revenue || 0),
+      currency: 'INR',
+    });
+  },
   shippingSubmitted: () =>
     track('shipping_submitted', {}, { dedupeKey: 'shipping_submitted', dedupeMs: 2000 }),
   paymentAttempted: (paymentMethod, revenue) =>
     track('payment_attempted', { paymentMethod, revenue }, { immediate: true }),
   paymentFailed: (paymentMethod, reason) =>
     track('payment_failed', { paymentMethod, reason }, { immediate: true }),
-  purchaseCompleted: (order) =>
-    order?.id &&
+  purchaseCompleted: (order) => {
+    if (!order?.id) return;
+    const value = Number(order.payment?.finalAmount || 0);
     track(
       'purchase_completed',
       {
         orderId: order.id,
-        revenue: order.payment?.finalAmount || 0,
+        revenue: value,
         paymentMethod: order.payment?.method || 'COD',
       },
       { dedupeKey: `buy:${order.id}`, dedupeMs: 60000, immediate: true }
-    ),
+    );
+    fbqTrack(
+      'Purchase',
+      {
+        value,
+        currency: 'INR',
+        order_id: String(order.id),
+        content_type: 'product',
+      },
+      String(order.id)
+    );
+  },
 };

@@ -37,6 +37,7 @@ import AnalyticsV1Page from './pages/AnalyticsV1Page.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import { ExportModal } from './components/AdminUI.jsx';
 import HangifyLogo from '../components/HangifyLogo.jsx';
+import HangifyLoader from '../components/HangifyLoader.jsx';
 
 const NAV_GROUPS = [
   { label: 'MAIN', items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
@@ -514,7 +515,7 @@ export default function AdminApp({
         </div>
 
         {adminLoading && (
-          <div className="adm-rate-box">Loading live data from MongoDB Atlas...</div>
+          <HangifyLoader fullScreen={false} size={44} />
         )}
 
         {section === 'dashboard' && (

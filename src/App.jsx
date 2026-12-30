@@ -18,6 +18,7 @@ import CartDrawer from './components/CartDrawer.jsx';
 import LegalPage, { LEGAL_ROUTES } from './components/LegalPage.jsx';
 import { MenuDrawer, SearchModal } from './components/Overlays.jsx';
 import HangifyLogo from './components/HangifyLogo.jsx';
+import HangifyLoader from './components/HangifyLoader.jsx';
 import { SideBurst, TitleSwoop } from './components/ComicMarks.jsx';
 import { api } from './api.js';
 import { analytics } from './utils/analytics.js';
@@ -377,14 +378,7 @@ export default function App() {
   };
 
   if (apiLoading && products.length === 0) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-        <HangifyLogo theme="light" />
-        <p style={{ fontWeight: 700, fontSize: 13.5, color: '#5a554c', margin: 0 }}>
-          Connecting to Hangify live database...
-        </p>
-      </div>
-    );
+    return <HangifyLoader fullScreen size={72} />;
   }
 
   if (apiError && products.length === 0) {

@@ -6,11 +6,14 @@ const ASSET_ORIGIN = API_BASE.startsWith('http')
   ? API_BASE.replace(/\/api$/, '')
   : '';
 
-// Rewrite relative /generated-assets/* URLs to live backend origin in production
+// Rewrite relative /generated-assets/* and /api/media/* URLs to live backend origin in production
 function resolveAssetUrls(value) {
   if (!ASSET_ORIGIN) return value;
   if (typeof value === 'string') {
-    return value.startsWith('/generated-assets/') ? `${ASSET_ORIGIN}${value}` : value;
+    if (value.startsWith('/generated-assets/') || value.startsWith('/api/media/')) {
+      return `${ASSET_ORIGIN}${value}`;
+    }
+    return value;
   }
   if (Array.isArray(value)) {
     return value.map(resolveAssetUrls);

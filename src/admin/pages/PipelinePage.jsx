@@ -94,7 +94,7 @@ export default function PipelinePage({
           {[
             '1. Upload Poster',
             '2. Poster Analysis',
-            '3. 4 Random Mockups (from Collection)',
+            '3. 1 Random Black Frame Mockup',
             '4. Quality Check',
             '5. SEO & Details',
             '6. Save Product Folder',

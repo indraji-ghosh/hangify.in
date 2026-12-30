@@ -18,6 +18,7 @@ import {
   PRODUCT_META,
 } from '../data/storeData.js';
 import { api } from '../api.js';
+import { analytics } from '../utils/analytics.js';
 import { SideBurst, TitleSwoop } from './ComicMarks.jsx';
 
 const INFO_TABS = [
@@ -55,6 +56,7 @@ export default function ProductPage({
     setActiveTab('overview');
     setRevMsg('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    analytics.productView(product);
     api
       .listReviews(product.id)
       .then((res) => {

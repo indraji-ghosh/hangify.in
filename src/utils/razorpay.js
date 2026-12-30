@@ -28,6 +28,7 @@ export async function payOnlineWithRazorpay({
   shippingAddress,
   promoCode,
   notes,
+  tracking,
   onSuccess,
   onError,
   onDismiss,
@@ -72,6 +73,7 @@ export async function payOnlineWithRazorpay({
             shippingAddress,
             promoCode,
             notes,
+            tracking,
           });
           onSuccess?.(verified.data);
         } catch (err) {

@@ -168,4 +168,12 @@ export const api = {
     request('/payments/razorpay/create-order', { method: 'POST', body: JSON.stringify(body) }),
   verifyRazorpayPayment: (body) =>
     request('/payments/razorpay/verify', { method: 'POST', body: JSON.stringify(body) }),
+
+  // V1 Analytics (Modules 01–05)
+  analyticsOverview: (range = '30d') => request(`/analytics-v1/overview?range=${encodeURIComponent(range)}`),
+  analyticsVisitors: (params = '') => request(`/analytics-v1/visitors${params}`),
+  analyticsJourney: (visitorId) => request(`/analytics-v1/visitors/${encodeURIComponent(visitorId)}`),
+  analyticsFunnel: (range = '30d', device = 'All') =>
+    request(`/analytics-v1/funnel?range=${encodeURIComponent(range)}&device=${encodeURIComponent(device)}`),
+  analyticsProducts: (range = '30d') => request(`/analytics-v1/products?range=${encodeURIComponent(range)}`),
 };

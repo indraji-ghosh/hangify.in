@@ -20,6 +20,7 @@ import HangifyLogo from './HangifyLogo.jsx';
 import { FREE_SHIPPING_THRESHOLD } from '../data/storeData.js';
 import { api } from '../api.js';
 import { payOnlineWithRazorpay } from '../utils/razorpay.js';
+import { analytics, getTrackingMeta } from '../utils/analytics.js';
 
 const INDIAN_STATES = [
   'Andaman and Nicobar Islands',
@@ -106,6 +107,9 @@ export default function CheckoutPage({
   });
 
   useEffect(() => {
+    if (items.length > 0) {
+      analytics.checkoutStarted(items.reduce((s, i) => s + i.price * i.qty, 0));
+    }
     api
       .getStoreConfig()
       .then((res) => {
@@ -290,32 +294,40 @@ export default function CheckoutPage({
     };
 
     if (paymentMethod === 'ONLINE') {
+      analytics.shippingSubmitted();
+      analytics.paymentAttempted('ONLINE', grandTotal);
       await payOnlineWithRazorpay({
         items: orderItems,
         customer: customerPayload,
         shippingAddress,
         promoCode: appliedCoupon?.code || '',
         notes: form.notes.trim(),
+        tracking: getTrackingMeta(),
         onSuccess: (order) => {
           setSubmitting(false);
           setConfirmedAddress({ name: customerPayload.name, phone: customerPayload.phone, ...shippingAddress });
           setConfirmedOrder(order);
+          analytics.purchaseCompleted(order);
           onOrderCreated?.(order);
           onClearCart();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         },
         onError: (msg) => {
           setSubmitting(false);
+          analytics.paymentFailed('ONLINE', msg);
           setSubmitError(msg || 'Payment failed. Please try again or choose COD.');
         },
         onDismiss: () => {
           setSubmitting(false);
+          analytics.paymentFailed('ONLINE', 'Customer closed Razorpay popup');
           setSubmitError('Payment cancelled. You can retry or switch to Cash on Delivery.');
         },
       });
       return;
     }
 
+    analytics.shippingSubmitted();
+    analytics.paymentAttempted('COD', grandTotal);
     try {
       const res = await api.createOrder({
         items: orderItems,
@@ -326,14 +338,17 @@ export default function CheckoutPage({
         promoCode: appliedCoupon?.code || '',
         source: 'Website',
         isGuest: false,
+        tracking: getTrackingMeta(),
       });
 
       setConfirmedAddress({ name: customerPayload.name, phone: customerPayload.phone, ...shippingAddress });
       setConfirmedOrder(res.data);
+      analytics.purchaseCompleted(res.data);
       onOrderCreated?.(res.data);
       onClearCart();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
+      analytics.paymentFailed('COD', err.message);
       setSubmitError(err.message || 'Could not place order. Please try again.');
     } finally {
       setSubmitting(false);

@@ -33,6 +33,7 @@ import ReviewsPage from './pages/ReviewsPage.jsx';
 import ShippingPage from './pages/ShippingPage.jsx';
 import PipelinePage from './pages/PipelinePage.jsx';
 import { AnalyticsReportsPage, ExportsHubPage } from './pages/AnalyticsReportsExports.jsx';
+import AnalyticsV1Page from './pages/AnalyticsV1Page.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import { ExportModal } from './components/AdminUI.jsx';
 import HangifyLogo from '../components/HangifyLogo.jsx';
@@ -719,14 +720,7 @@ export default function AdminApp({
         )}
 
         {section === 'analytics' && (
-          <AnalyticsReportsPage
-            mode="analytics"
-            orders={orders}
-            products={products}
-            categories={categories}
-            customers={customers}
-            onNotify={onNotify}
-          />
+          <AnalyticsV1Page onNotify={onNotify} />
         )}
 
         {section === 'reports' && (

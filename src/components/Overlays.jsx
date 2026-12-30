@@ -1,7 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Heart, Search, ShoppingCart, X } from 'lucide-react';
+import { analytics } from '../utils/analytics.js';
+
 export function SearchModal({ products, onClose, onAddToCart, onOpenProduct }) {
   const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) return;
+    const t = setTimeout(() => analytics.search(q), 650);
+    return () => clearTimeout(t);
+  }, [query]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -19,6 +19,7 @@ import { MenuDrawer, SearchModal } from './components/Overlays.jsx';
 import HangifyLogo from './components/HangifyLogo.jsx';
 import { SideBurst, TitleSwoop } from './components/ComicMarks.jsx';
 import { api } from './api.js';
+import { analytics } from './utils/analytics.js';
 
 const STORAGE_CART = 'hangify_cart_v1';
 const STORAGE_WISHLIST = 'hangify_wishlist_v1';
@@ -104,6 +105,18 @@ export default function App() {
   useEffect(() => {
     fetchLiveStore();
   }, []);
+
+  // Track storefront page views (automatically skips #/admin inside SDK)
+  useEffect(() => {
+    if (isAdminOpen) return;
+    if (isCheckoutOpen) {
+      analytics.pageView('/#/checkout');
+    } else if (activeProductId) {
+      analytics.pageView(`/#/product/${activeProductId}`);
+    } else {
+      analytics.pageView('/');
+    }
+  }, [isAdminOpen, isCheckoutOpen, activeProductId]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -279,6 +292,7 @@ export default function App() {
       ];
     });
     showToast(`Added "${product.title}" to bag`);
+    analytics.addToCart(product, qty);
   };
 
   const handleBuyNow = (product, frameFinish = 'Matte Black', qty = 1) => {
@@ -287,14 +301,20 @@ export default function App() {
   };
 
   const handleUpdateQty = (cartKey, nextQty) => {
+    const existing = cart.find((i) => i.cartKey === cartKey);
     if (nextQty <= 0) {
+      if (existing) analytics.removeFromCart(existing, existing.qty);
       setCart((prev) => prev.filter((i) => i.cartKey !== cartKey));
     } else {
+      if (existing && nextQty < existing.qty) analytics.removeFromCart(existing, existing.qty - nextQty);
+      if (existing && nextQty > existing.qty) analytics.addToCart(existing, nextQty - existing.qty);
       setCart((prev) => prev.map((i) => (i.cartKey === cartKey ? { ...i, qty: nextQty } : i)));
     }
   };
 
   const handleRemoveItem = (cartKey) => {
+    const existing = cart.find((i) => i.cartKey === cartKey);
+    if (existing) analytics.removeFromCart(existing, existing.qty);
     setCart((prev) => prev.filter((i) => i.cartKey !== cartKey));
   };
 
@@ -396,7 +416,10 @@ export default function App() {
         cartCount={cartCount}
         onOpenMenu={() => setMenuOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
-        onOpenCart={() => setCartOpen(true)}
+        onOpenCart={() => {
+          setCartOpen(true);
+          analytics.cartView();
+        }}
         onOpenDashboard={openDashboard}
         onJumpToSection={jumpToSection}
         onSelectCategory={handleSelectCategory}
@@ -877,7 +900,10 @@ export default function App() {
           onSelectCategory={handleSelectCategory}
           onJumpToSection={jumpToSection}
           onOpenDashboard={openDashboard}
-          onOpenCart={() => setCartOpen(true)}
+          onOpenCart={() => {
+          setCartOpen(true);
+          analytics.cartView();
+        }}
           onShowWishlist={() => {
             setShowWishlistOnly(true);
             scrollToCatalog();

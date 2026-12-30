@@ -104,28 +104,23 @@ export default function ProductPage({
       ? product.gallery
           .map((item, idx) => {
             const src = typeof item === 'string' ? item : item?.url;
-            const alt = typeof item === 'string' ? `${product.title} — View ${idx + 1}` : item?.alt || `${product.title} — View ${idx + 1}`;
+            const alt =
+              typeof item === 'string'
+                ? `${product.title} — View ${idx + 1}`
+                : item?.alt || `${product.title} — View ${idx + 1}`;
             return src ? { src, label: alt, zoom: false } : null;
           })
           .filter(Boolean)
       : [];
 
-    if (customGallery.length > 1) {
+    if (customGallery.length > 0) {
       return customGallery;
     }
 
-    const others = allProducts
-      .filter((p) => p.id !== product.id && p.category === product.category)
-      .slice(0, 1);
-    return [
-      { src: product.image, label: 'Full Wall View', zoom: false },
-      { src: product.image, label: 'Close-Up Detail', zoom: true },
-      ...(others.length
-        ? [{ src: others[0].image, label: 'Pairing Inspiration', zoom: false }]
-        : [{ src: '/images/banner1.webp', label: 'Desk Room View', zoom: false }]),
-      { src: '/images/banner_3_aesthetic.jpg', label: 'Room Scale', zoom: false },
-    ];
-  }, [allProducts, product.id, product.category, product.image, product.gallery, product.title]);
+    return product.image
+      ? [{ src: product.image, label: product.title, zoom: false }]
+      : [];
+  }, [product.image, product.gallery, product.title]);
 
   const relatedProducts = useMemo(() => {
     const sameCat = allProducts.filter((p) => p.id !== product.id && p.category === product.category);
@@ -197,25 +192,27 @@ export default function ProductPage({
               </div>
             </div>
 
-            <div className="pdp-thumbs" role="tablist" aria-label="Product gallery views">
-              {galleryItems.map((item, idx) => (
-                <button
-                  key={`${item.label}-${idx}`}
-                  type="button"
-                  role="tab"
-                  aria-label={item.label}
-                  aria-selected={activeImageIdx === idx}
-                  className={`pdp-thumb ${activeImageIdx === idx ? 'active' : ''}`}
-                  onClick={() => setActiveImageIdx(idx)}
-                >
-                  <img
-                    src={item.src}
-                    alt={item.label}
-                    className={item.zoom ? 'zoomed' : ''}
-                  />
-                </button>
-              ))}
-            </div>
+            {galleryItems.length > 1 && (
+              <div className="pdp-thumbs" role="tablist" aria-label="Product gallery views">
+                {galleryItems.map((item, idx) => (
+                  <button
+                    key={`${item.label}-${idx}`}
+                    type="button"
+                    role="tab"
+                    aria-label={item.label}
+                    aria-selected={activeImageIdx === idx}
+                    className={`pdp-thumb ${activeImageIdx === idx ? 'active' : ''}`}
+                    onClick={() => setActiveImageIdx(idx)}
+                  >
+                    <img
+                      src={item.src}
+                      alt={item.label}
+                      className={item.zoom ? 'zoomed' : ''}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Right: Purchase Panel */}

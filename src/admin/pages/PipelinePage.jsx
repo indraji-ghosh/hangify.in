@@ -94,12 +94,13 @@ export default function PipelinePage({
           {[
             '1. Upload Poster',
             '2. Poster Analysis',
-            '3. 1 Random Black Frame Mockup',
-            '4. Quality Check',
-            '5. SEO & Details',
-            '6. Save Product Folder',
-            '7. Upload as DRAFT',
-            '8. Your Approval → Publish',
+            '3. Match or Create Category (+ Thumbnail)',
+            '4. 1 Random Black Frame Mockup',
+            '5. Quality Check',
+            '6. SEO & Details',
+            '7. Save Product Folder',
+            '8. Upload as DRAFT',
+            '9. Your Approval → Publish',
           ].map((step) => (
             <span key={step} className="adm-mini-chip" style={{ background: '#fff', borderColor: '#161616' }}>
               {step}

@@ -31,14 +31,16 @@ export default function OrderDetailPage({
 }) {
   const [noteText, setNoteText] = useState('');
   const [shipForm, setShipForm] = useState({
-    provider: order.shipping.provider || 'Shiprocket',
+    provider: order.shipping.provider || 'Shadowfax',
+    awb: order.shipping.awb || '',
+    trackingUrl: order.shipping.trackingUrl || '',
+    status: order.shipping.status || 'Not Created',
     weightKg: order.shipping.weightKg || 1.2,
     dimensions: order.shipping.dimensions || '34 × 26 × 6 cm',
     packageType: order.shipping.packageType || 'Rigid Corner-Guard Box',
     pickupAddressId: order.shipping.pickupAddressId || pickupAddresses[0]?.id || 'pk-1',
     mode: order.shipping.mode || 'Surface',
   });
-  const [rateQuote, setRateQuote] = useState(null);
   const [editingAddr, setEditingAddr] = useState(false);
   const [addrDraft, setAddrDraft] = useState(customer?.shippingAddress || {});
   const [confirmRefund, setConfirmRefund] = useState(false);
@@ -74,40 +76,50 @@ export default function OrderDetailPage({
     onNotify('Note saved to order');
   };
 
-  const handleGetRates = () => {
-    const base = 55;
-    const wt = Math.max(0.5, Number(shipForm.weightKg) || 1);
-    const est = Math.round(base + (wt - 0.5) * 32 + (shipForm.mode === 'Air' ? 40 : 0));
-    setRateQuote({
-      provider: shipForm.provider,
-      mode: shipForm.mode,
-      amount: est,
-      eta: shipForm.mode === 'Air' ? '2–3 days' : '4–6 days',
-    });
-  };
+  const handleSaveShipping = () => {
+    const cleanAwb = String(shipForm.awb || '').trim();
+    const cleanCourier = String(shipForm.provider || 'Courier').trim();
+    const cleanUrl = String(shipForm.trackingUrl || '').trim();
+    const nextShipStatus =
+      cleanAwb && shipForm.status === 'Not Created' ? 'Pickup Pending' : shipForm.status;
 
-  const handleCreateShipment = () => {
-    const prefix = shipForm.provider.slice(0, 2).toUpperCase();
-    const awb = `${prefix}${Math.floor(10000000 + Math.random() * 89999999)}`;
     onUpdateOrder(order.id, (o) => ({
       ...o,
-      status: o.status === 'New' || o.status === 'Confirmed' ? 'Ready to ship' : o.status,
+      status:
+        cleanAwb && (o.status === 'New' || o.status === 'Confirmed' || o.status === 'Processing' || o.status === 'Packed')
+          ? 'Ready to ship'
+          : o.status,
       shipping: {
         ...o.shipping,
         ...shipForm,
-        awb,
-        status: 'Pickup Pending',
-        pickupScheduled: true,
-        shippingCost: rateQuote?.amount || o.shipping.shippingCost || 58,
+        provider: cleanCourier,
+        awb: cleanAwb,
+        trackingUrl: cleanUrl,
+        status: nextShipStatus,
+        pickupScheduled: Boolean(cleanAwb),
         history: [
-          { label: 'Shipment created', time: new Date().toLocaleString(), detail: `${shipForm.provider} · ${shipForm.mode}` },
-          { label: 'Pickup scheduled', time: new Date().toLocaleString(), detail: `AWB ${awb}` },
+          ...(o.shipping.history || []),
+          {
+            label: cleanAwb ? `AWB saved (${cleanAwb})` : 'Shipping details updated',
+            time: new Date().toLocaleString(),
+            detail: `${cleanCourier} · ${shipForm.mode} · ${nextShipStatus}`,
+          },
         ],
       },
-      timeline: pushTimeline(o.timeline, `Shipment created · AWB ${awb} (${shipForm.provider})`),
+      timeline: pushTimeline(
+        o.timeline,
+        cleanAwb
+          ? `Shipping updated · ${cleanCourier} AWB: ${cleanAwb}`
+          : `Shipping details updated (${cleanCourier})`
+      ),
     }));
-    onAddAudit(`Created shipment ${awb} via ${shipForm.provider} for ${order.id}`);
-    onNotify(`Shipment created! AWB: ${awb}`);
+    setShipForm((prev) => ({ ...prev, status: nextShipStatus, awb: cleanAwb, provider: cleanCourier, trackingUrl: cleanUrl }));
+    onAddAudit(
+      cleanAwb
+        ? `Saved manual AWB ${cleanAwb} (${cleanCourier}) for ${order.id}`
+        : `Updated shipping details for ${order.id}`
+    );
+    onNotify(cleanAwb ? `Saved AWB: ${cleanAwb}` : 'Shipping details saved!');
   };
 
   const handleCancelShipment = () => {
@@ -261,17 +273,57 @@ export default function OrderDetailPage({
             </div>
           </section>
 
-          {/* E. Modular Shipping Management */}
+          {/* E. Manual AWB & Shipping Label Management */}
           <section className="dash-panel">
             <div className="dash-panel-head">
               <div>
-                <h2><Truck size={16} style={{ verticalAlign: 'middle' }} /> Shipping Management</h2>
-                <p>Dispatch, tracking &amp; label management (Shiprocket API ready)</p>
+                <h2><Truck size={16} style={{ verticalAlign: 'middle' }} /> Shipping &amp; Manual AWB</h2>
+                <p>Enter your courier AWB / tracking details manually and print shipping labels</p>
               </div>
               <StatusBadge value={order.shipping.status} />
             </div>
 
             <div className="dash-form-2" style={{ marginBottom: 12 }}>
+              <label className="adm-field">
+                <span>Courier Name</span>
+                <input
+                  type="text"
+                  placeholder="e.g. Shadowfax, Delhivery, BlueDart"
+                  value={shipForm.provider}
+                  onChange={(e) => setShipForm({ ...shipForm, provider: e.target.value })}
+                />
+              </label>
+              <label className="adm-field">
+                <span>AWB / Tracking Number</span>
+                <input
+                  type="text"
+                  placeholder="Enter AWB number"
+                  value={shipForm.awb}
+                  onChange={(e) => setShipForm({ ...shipForm, awb: e.target.value })}
+                />
+              </label>
+              <label className="adm-field">
+                <span>Tracking URL (Optional)</span>
+                <input
+                  type="url"
+                  placeholder="https://..."
+                  value={shipForm.trackingUrl}
+                  onChange={(e) => setShipForm({ ...shipForm, trackingUrl: e.target.value })}
+                />
+              </label>
+              <label className="adm-field">
+                <span>Shipping Status</span>
+                <select value={shipForm.status} onChange={(e) => setShipForm({ ...shipForm, status: e.target.value })}>
+                  <option>Not Created</option>
+                  <option>Pickup Pending</option>
+                  <option>In Transit</option>
+                  <option>Out for delivery</option>
+                  <option>Delivered</option>
+                  <option>Failed Delivery</option>
+                  <option>RTO</option>
+                  <option>Cancelled</option>
+                </select>
+              </label>
               <label className="adm-field">
                 <span>Shipping Mode</span>
                 <select value={shipForm.mode} onChange={(e) => setShipForm({ ...shipForm, mode: e.target.value })}>
@@ -303,21 +355,16 @@ export default function OrderDetailPage({
               </label>
             </div>
 
-            {rateQuote && (
-              <div className="adm-rate-box">
-                Estimated Rate ({rateQuote.provider} · {rateQuote.mode}): <strong>₹{rateQuote.amount}</strong> · ETA {rateQuote.eta}
-              </div>
-            )}
-
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-              <button type="button" className="btn-ghost-dark" onClick={handleGetRates}>Get Rate Estimate</button>
-              <button type="button" className="btn-comic" style={{ padding: '8px 14px', fontSize: 11.5 }} onClick={handleCreateShipment}>
-                {order.shipping.awb ? 'Regenerate AWB' : 'Create Shipment & Schedule Pickup'}
+              <button type="button" className="btn-comic" style={{ padding: '8px 14px', fontSize: 11.5 }} onClick={handleSaveShipping}>
+                Save AWB &amp; Shipping Details
+              </button>
+              <button type="button" className="btn-ghost-dark" onClick={() => printOrderDocument('label', order, customer, settings)}>
+                <Printer size={14} /> Print Shipping Label
               </button>
               <button type="button" className="btn-ghost-dark" onClick={() => handleStatusChange('Ready to ship')}>Mark Ready to Ship</button>
               {order.shipping.awb && (
                 <>
-                  <button type="button" className="btn-ghost-dark" onClick={() => printOrderDocument('label', order, customer, settings)}>Print Label</button>
                   <button type="button" className="btn-ghost-dark" style={{ color: '#b45309' }} onClick={handleMarkRto}>Mark RTO</button>
                   <button type="button" className="btn-ghost-dark" style={{ color: '#b91c1c' }} onClick={handleCancelShipment}>Cancel Shipment</button>
                 </>
@@ -327,7 +374,15 @@ export default function OrderDetailPage({
             {order.shipping.awb && (
               <div className="adm-awb-card">
                 <div>
-                  <strong>AWB: {order.shipping.awb}</strong> · {order.shipping.provider} ({order.shipping.mode}) · Shipping Cost: ₹{order.shipping.shippingCost}
+                  <strong>AWB: {order.shipping.awb}</strong> · {order.shipping.provider} ({order.shipping.mode})
+                  {order.shipping.trackingUrl && (
+                    <>
+                      {' · '}
+                      <a href={order.shipping.trackingUrl} target="_blank" rel="noreferrer" style={{ color: '#111', fontWeight: 800 }}>
+                        Track Parcel ↗
+                      </a>
+                    </>
+                  )}
                 </div>
                 {order.shipping.rtoReason && (
                   <div style={{ color: '#b91c1c', fontWeight: 700, marginTop: 4 }}>RTO Reason: {order.shipping.rtoReason}</div>

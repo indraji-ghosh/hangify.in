@@ -1,13 +1,41 @@
 ﻿import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Download, Edit3, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, Edit3, Plus, Trash2, UploadCloud, X } from 'lucide-react';
+import { api } from '../../api.js';
 import { ConfirmDialog, DataTable, ExportModal, StatusBadge } from '../components/AdminUI.jsx';
+
+const MAX_UPLOAD_DIM = 1400;
+
+async function compressImageFile(file) {
+  const rawUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, MAX_UPLOAD_DIM / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', 0.86));
+    };
+    img.onerror = () => resolve(rawUrl);
+    img.src = rawUrl;
+  });
+}
 
 const EMPTY_CAT = {
   name: '',
   slug: '',
   description: '',
-  image: '/images/cat_cars.jpg',
-  banner: '/images/banner_2_porsche.jpg',
+  image: '',
+  banner: '',
   parentId: '',
   seoTitle: '',
   seoDescription: '',
@@ -30,6 +58,31 @@ export default function CategoriesPage({
   const [showExport, setShowExport] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [viewingCat, setViewingCat] = useState(null);
+  const [uploadingField, setUploadingField] = useState('');
+  const [uploadError, setUploadError] = useState('');
+  const [uploadProvider, setUploadProvider] = useState('');
+
+  const handleUploadImage = async (field, file) => {
+    if (!file) return;
+    setUploadError('');
+    setUploadingField(field);
+    try {
+      const dataUrl = await compressImageFile(file);
+      const res = await api.uploadImage(dataUrl, 'categories', file.name);
+      if (!res?.data?.url) throw new Error('No image URL returned');
+      setEditing((prev) => (prev ? { ...prev, [field]: res.data.url } : prev));
+      setUploadProvider(res.data.provider || 'uploaded');
+      onNotify(
+        res.data.provider === 'cloudinary'
+          ? `${field === 'image' ? 'Thumbnail' : 'Banner'} uploaded to Cloudinary!`
+          : `${field === 'image' ? 'Thumbnail' : 'Banner'} uploaded!`
+      );
+    } catch (err) {
+      setUploadError(err.message || 'Image upload failed');
+    } finally {
+      setUploadingField('');
+    }
+  };
 
   const enriched = useMemo(
     () =>
@@ -168,8 +221,93 @@ export default function CategoriesPage({
                   </select>
                 </label>
                 <label>Display Order<input type="number" value={editing.displayOrder} onChange={(e) => setEditing({ ...editing, displayOrder: e.target.value })} /></label>
-                <label>Thumbnail URL<input value={editing.image} onChange={(e) => setEditing({ ...editing, image: e.target.value })} /></label>
-                <label>Banner URL<input value={editing.banner || ''} onChange={(e) => setEditing({ ...editing, banner: e.target.value })} /></label>
+              </div>
+
+              {uploadError && (
+                <div style={{ background: '#fef2f2', border: '1.5px solid #dc2626', color: '#991b1b', borderRadius: 10, padding: '8px 10px', fontSize: 12, fontWeight: 700 }}>
+                  {uploadError}
+                </div>
+              )}
+
+              <div className="dash-form-2">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#2b2722' }}>
+                    Category Thumbnail {uploadProvider && <span style={{ fontWeight: 700, color: '#15803d' }}>· {uploadProvider === 'cloudinary' ? 'Cloudinary' : 'Saved'}</span>}
+                  </span>
+                  {editing.image && (
+                    <div style={{ position: 'relative', width: '100%', aspectRatio: '4 / 3', borderRadius: 10, overflow: 'hidden', border: '1.5px solid #d5ccb9', background: '#161616' }}>
+                      <img src={editing.image} alt="Category thumbnail preview" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      <button
+                        type="button"
+                        aria-label="Remove thumbnail"
+                        onClick={() => setEditing({ ...editing, image: '' })}
+                        style={{ position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 999, border: '1.5px solid #161616', background: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  )}
+                  <label className="btn-ghost-dark" style={{ cursor: 'pointer', justifyContent: 'center', width: '100%', fontSize: 11.5 }}>
+                    <UploadCloud size={14} />
+                    {uploadingField === 'image' ? 'Uploading...' : 'Upload Thumbnail'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      hidden
+                      disabled={!!uploadingField}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) handleUploadImage('image', f);
+                      }}
+                    />
+                  </label>
+                  <input
+                    placeholder="Or paste image URL"
+                    value={editing.image}
+                    onChange={(e) => setEditing({ ...editing, image: e.target.value })}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#2b2722' }}>Banner Image (Optional)</span>
+                  {editing.banner && (
+                    <div style={{ position: 'relative', width: '100%', aspectRatio: '4 / 3', borderRadius: 10, overflow: 'hidden', border: '1.5px solid #d5ccb9', background: '#161616' }}>
+                      <img src={editing.banner} alt="Category banner preview" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      <button
+                        type="button"
+                        aria-label="Remove banner"
+                        onClick={() => setEditing({ ...editing, banner: '' })}
+                        style={{ position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 999, border: '1.5px solid #161616', background: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  )}
+                  <label className="btn-ghost-dark" style={{ cursor: 'pointer', justifyContent: 'center', width: '100%', fontSize: 11.5 }}>
+                    <UploadCloud size={14} />
+                    {uploadingField === 'banner' ? 'Uploading...' : 'Upload Banner'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      hidden
+                      disabled={!!uploadingField}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) handleUploadImage('banner', f);
+                      }}
+                    />
+                  </label>
+                  <input
+                    placeholder="Or paste banner URL"
+                    value={editing.banner || ''}
+                    onChange={(e) => setEditing({ ...editing, banner: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="dash-form-2">
                 <label>Status<select value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value })}><option>Published</option><option>Draft</option></select></label>
               </div>
               <div className="dash-form-2">

@@ -15,6 +15,7 @@ import ProductPage from './components/ProductPage.jsx';
 import CheckoutPage from './components/CheckoutPage.jsx';
 import AdminApp from './admin/AdminApp.jsx';
 import CartDrawer from './components/CartDrawer.jsx';
+import LegalPage, { LEGAL_ROUTES } from './components/LegalPage.jsx';
 import { MenuDrawer, SearchModal } from './components/Overlays.jsx';
 import HangifyLogo from './components/HangifyLogo.jsx';
 import { SideBurst, TitleSwoop } from './components/ComicMarks.jsx';
@@ -61,6 +62,10 @@ export default function App() {
   const [activeProductId, setActiveProductId] = useState(() => {
     const m = window.location.hash.match(/^#\/product\/([a-z0-9-]+)$/i);
     return m ? m[1] : null;
+  });
+  const [legalPageKey, setLegalPageKey] = useState(() => {
+    const m = window.location.hash.match(/^#\/(privacy-policy|terms|shipping-policy|refund-policy|contact)$/i);
+    return m ? m[1].toLowerCase() : null;
   });
   const [toast, setToast] = useState('');
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -111,12 +116,14 @@ export default function App() {
     if (isAdminOpen) return;
     if (isCheckoutOpen) {
       analytics.pageView('/#/checkout');
+    } else if (legalPageKey) {
+      analytics.pageView(`/#/${legalPageKey}`);
     } else if (activeProductId) {
       analytics.pageView(`/#/product/${activeProductId}`);
     } else {
       analytics.pageView('/');
     }
-  }, [isAdminOpen, isCheckoutOpen, activeProductId]);
+  }, [isAdminOpen, isCheckoutOpen, activeProductId, legalPageKey]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -124,24 +131,51 @@ export default function App() {
         setIsAdminOpen(true);
         setIsCheckoutOpen(false);
         setActiveProductId(null);
+        setLegalPageKey(null);
       } else if (/^#\/checkout$/i.test(window.location.hash)) {
         setIsCheckoutOpen(true);
         setIsAdminOpen(false);
         setActiveProductId(null);
+        setLegalPageKey(null);
       } else {
         setIsAdminOpen(false);
         setIsCheckoutOpen(false);
-        const m = window.location.hash.match(/^#\/product\/([a-z0-9-]+)$/i);
-        setActiveProductId(m ? m[1] : null);
+        const lm = window.location.hash.match(/^#\/(privacy-policy|terms|shipping-policy|refund-policy|contact)$/i);
+        if (lm) {
+          setLegalPageKey(lm[1].toLowerCase());
+          setActiveProductId(null);
+        } else {
+          setLegalPageKey(null);
+          const m = window.location.hash.match(/^#\/product\/([a-z0-9-]+)$/i);
+          setActiveProductId(m ? m[1] : null);
+        }
       }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  const openLegalPage = (key) => {
+    setIsAdminOpen(false);
+    setIsCheckoutOpen(false);
+    setActiveProductId(null);
+    setLegalPageKey(key);
+    window.history.pushState(null, '', `#/${key}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeLegalPage = () => {
+    setLegalPageKey(null);
+    if (/^#\/(privacy-policy|terms|shipping-policy|refund-policy|contact)$/i.test(window.location.hash)) {
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const openCheckout = () => {
     setCartOpen(false);
     setActiveProductId(null);
+    setLegalPageKey(null);
     setIsAdminOpen(false);
     setIsCheckoutOpen(true);
     window.history.pushState(null, '', '#/checkout');
@@ -160,6 +194,7 @@ export default function App() {
     setIsAdminOpen(true);
     setIsCheckoutOpen(false);
     setActiveProductId(null);
+    setLegalPageKey(null);
     window.history.pushState(null, '', '#/admin');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -178,6 +213,7 @@ export default function App() {
   );
 
   const openProduct = (product) => {
+    setLegalPageKey(null);
     setActiveProductId(product.id);
     window.history.pushState(null, '', `#/product/${product.id}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -239,8 +275,9 @@ export default function App() {
   };
 
   const handleSelectCategory = (catId) => {
-    if (activeProductId) {
+    if (activeProductId || legalPageKey) {
       setActiveProductId(null);
+      setLegalPageKey(null);
       window.history.pushState(null, '', window.location.pathname + window.location.search);
     }
     setShowWishlistOnly(false);
@@ -425,13 +462,20 @@ export default function App() {
         onSelectCategory={handleSelectCategory}
         onGoHome={() => {
           closeProduct();
+          closeLegalPage();
           setShowWishlistOnly(false);
           setActiveCategory('all');
         }}
       />
 
       <main>
-        {activeProduct ? (
+        {legalPageKey ? (
+          <LegalPage
+            pageKey={legalPageKey}
+            onBack={closeLegalPage}
+            onNavigate={openLegalPage}
+          />
+        ) : activeProduct ? (
           <ProductPage
             product={activeProduct}
             allProducts={products}
@@ -831,6 +875,25 @@ export default function App() {
             </div>
 
             <div className="footer-col">
+              <h4>Policies &amp; Support</h4>
+              <ul>
+                {LEGAL_ROUTES.map((r) => (
+                  <li key={r.key}>
+                    <button type="button" onClick={() => openLegalPage(r.key)}>
+                      {r.label}
+                    </button>
+                  </li>
+                ))}
+                <li>
+                  <a href="mailto:contact@hangify.in">contact@hangify.in</a>
+                </li>
+                <li>
+                  <a href="tel:+919382013904">+91 93820 13904</a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="footer-col">
               <h4>Customer Care</h4>
               <ul>
                 <li>
@@ -853,9 +916,6 @@ export default function App() {
                   <button type="button" onClick={openDashboard}>
                     Admin Dashboard
                   </button>
-                </li>
-                <li>
-                  <a href="#collection">7-Day Easy Returns</a>
                 </li>
                 <li>
                   <a href="#collection">Free Delivery Above ₹799</a>

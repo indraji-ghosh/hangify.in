@@ -22,31 +22,48 @@ import { api } from '../api.js';
 import { payOnlineWithRazorpay } from '../utils/razorpay.js';
 
 const INDIAN_STATES = [
+  'Andaman and Nicobar Islands',
   'Andhra Pradesh',
+  'Arunachal Pradesh',
   'Assam',
   'Bihar',
   'Chandigarh',
   'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
   'Delhi',
   'Goa',
   'Gujarat',
   'Haryana',
   'Himachal Pradesh',
-  'Jammu & Kashmir',
+  'Jammu and Kashmir',
   'Jharkhand',
   'Karnataka',
   'Kerala',
+  'Ladakh',
+  'Lakshadweep',
   'Madhya Pradesh',
   'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
   'Odisha',
+  'Puducherry',
   'Punjab',
   'Rajasthan',
+  'Sikkim',
   'Tamil Nadu',
   'Telangana',
+  'Tripura',
   'Uttar Pradesh',
   'Uttarakhand',
   'West Bengal',
 ];
+
+function matchIndianState(rawState = '') {
+  const norm = String(rawState).trim().toLowerCase().replace(/&/g, 'and').replace(/\bnct of\b/g, '').trim();
+  return INDIAN_STATES.find((s) => s.toLowerCase() === norm) || null;
+}
 
 export default function CheckoutPage({
   items,
@@ -78,6 +95,7 @@ export default function CheckoutPage({
   const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [confirmedAddress, setConfirmedAddress] = useState(null);
+  const [pinLookup, setPinLookup] = useState({ loading: false, status: '', message: '', areas: [] });
 
   const [storeConfig, setStoreConfig] = useState({
     freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
@@ -150,6 +168,54 @@ export default function CheckoutPage({
       });
     }
   };
+
+  // Auto-fill City, State & Area suggestions when a 6-digit Indian PIN code is entered
+  useEffect(() => {
+    const pin = form.pincode.replace(/\D/g, '');
+    if (pin.length < 6) {
+      setPinLookup({ loading: false, status: '', message: '', areas: [] });
+      return;
+    }
+    let cancelled = false;
+    setPinLookup({ loading: true, status: 'loading', message: 'Fetching city & state...', areas: [] });
+    api
+      .lookupPincode(pin)
+      .then((res) => {
+        if (cancelled) return;
+        const info = res?.data;
+        if (!info) return;
+        const matchedState = matchIndianState(info.state);
+        setForm((prev) => ({
+          ...prev,
+          city: info.city || prev.city,
+          state: matchedState || prev.state,
+        }));
+        setErrors((prev) => {
+          const next = { ...prev };
+          delete next.city;
+          delete next.pincode;
+          return next;
+        });
+        setPinLookup({
+          loading: false,
+          status: 'ok',
+          message: `Auto-filled from PIN ${pin} — edit any field if needed.`,
+          areas: Array.isArray(info.areas) ? info.areas : [],
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setPinLookup({
+          loading: false,
+          status: 'error',
+          message: err.message || 'PIN not found — enter City & State manually.',
+          areas: [],
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.pincode]);
 
   const handleApplyPromo = async (e) => {
     e.preventDefault();
@@ -475,30 +541,22 @@ export default function CheckoutPage({
             </h2>
 
             <div className="co-fields">
-              <label className="co-field">
-                <span>Flat / House No., Building &amp; Street *</span>
-                <input
-                  type="text"
-                  autoComplete="street-address"
-                  placeholder="402, Palm Residency, MG Road"
-                  value={form.line1}
-                  onChange={(e) => setField('line1', e.target.value)}
-                  className={errors.line1 ? 'has-error' : ''}
-                />
-                {errors.line1 && <em className="co-err">{errors.line1}</em>}
-              </label>
-
-              <label className="co-field">
-                <span>Landmark (Optional)</span>
-                <input
-                  type="text"
-                  placeholder="Opposite City Mall"
-                  value={form.landmark}
-                  onChange={(e) => setField('landmark', e.target.value)}
-                />
-              </label>
-
               <div className="co-row-3">
+                <label className="co-field">
+                  <span>PIN Code * (auto-fills City &amp; State)</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    maxLength={6}
+                    placeholder="400050"
+                    value={form.pincode}
+                    onChange={(e) => setField('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className={errors.pincode ? 'has-error' : ''}
+                  />
+                  {errors.pincode && <em className="co-err">{errors.pincode}</em>}
+                </label>
+
                 <label className="co-field">
                   <span>City *</span>
                   <input
@@ -525,22 +583,62 @@ export default function CheckoutPage({
                     ))}
                   </select>
                 </label>
-
-                <label className="co-field">
-                  <span>PIN Code *</span>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    maxLength={6}
-                    placeholder="400050"
-                    value={form.pincode}
-                    onChange={(e) => setField('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    className={errors.pincode ? 'has-error' : ''}
-                  />
-                  {errors.pincode && <em className="co-err">{errors.pincode}</em>}
-                </label>
               </div>
+
+              {pinLookup.message && (
+                <div
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    color: pinLookup.status === 'ok' ? '#15803d' : pinLookup.status === 'error' ? '#b45309' : '#5a554c',
+                    marginTop: -6,
+                  }}
+                >
+                  {pinLookup.message}
+                </div>
+              )}
+
+              {pinLookup.areas.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: -4 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: '#5a554c', alignSelf: 'center' }}>
+                    Area:
+                  </span>
+                  {pinLookup.areas.map((area) => (
+                    <button
+                      key={area}
+                      type="button"
+                      className={`filter-chip ${form.landmark === area ? 'active' : ''}`}
+                      style={{ padding: '3px 9px', fontSize: 11 }}
+                      onClick={() => setField('landmark', area)}
+                    >
+                      {area}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <label className="co-field">
+                <span>Flat / House No., Building &amp; Street *</span>
+                <input
+                  type="text"
+                  autoComplete="street-address"
+                  placeholder="402, Palm Residency, MG Road"
+                  value={form.line1}
+                  onChange={(e) => setField('line1', e.target.value)}
+                  className={errors.line1 ? 'has-error' : ''}
+                />
+                {errors.line1 && <em className="co-err">{errors.line1}</em>}
+              </label>
+
+              <label className="co-field">
+                <span>Area / Landmark (Optional)</span>
+                <input
+                  type="text"
+                  placeholder="Tap an area above or type landmark"
+                  value={form.landmark}
+                  onChange={(e) => setField('landmark', e.target.value)}
+                />
+              </label>
 
               <label className="co-field">
                 <span>Delivery Note (Optional)</span>

@@ -68,6 +68,7 @@ async function request(path, options = {}) {
 export const api = {
   health: () => request('/health'),
   getStoreConfig: () => request('/store-config'),
+  lookupPincode: (pin) => request(`/pincode/${encodeURIComponent(pin)}`),
 
   // Auth
   login: async (email, password) => {
